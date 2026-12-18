@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nanny pay</title>
+<meta name="claude:search" content="A mobile-friendly nanny pay tracker. Tap a day on the monthly calendar, pick the start and end time in half-hour steps, and see the weekly pay, month total and all-time total at an hourly rate. Clean green and pink calendar with a bottom sheet for entering hours, like a simple timesheet or babysitter hours calculator.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nanny pay">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<meta name="theme-color" content="#00a86b">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#04140d);--ink:light-dark(#0a0a0a,#f2f7f4);--soft:light-dark(#5d6661,#9fb3a8);
+--line:light-dark(#e6ebe8,#17352a);--green:#00a86b;--green-ink:#ffffff;--pink:light-dark(#ffd6e0,#3a1f28);--pink-ink:light-dark(#3a0d1a,#ffd6e0);
+--cell:light-dark(#f5f7f6,#0b2219);--sheet:light-dark(#ffffff,#0b2219)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,-apple-system,sans-serif;overflow-x:clip;
+padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+main{max-width:560px;margin:0 auto;padding:0 16px 40px}
+
+/* week band */
+.band{background:var(--green);color:var(--green-ink);margin:0 -16px;padding:22px 20px 20px}
+.band h1{margin:0;font-size:15px;font-weight:600;opacity:.9}
+.big{font-size:clamp(44px,13vw,58px);font-weight:800;line-height:1.05;letter-spacing:-.02em;margin:4px 0 2px;font-variant-numeric:tabular-nums}
+.band p{margin:0;font-size:16px;opacity:.95}
+.band .row{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.rate{background:rgba(255,255,255,.18);border:0;border-radius:999px;padding:8px 14px;min-height:44px;color:#fff;font-weight:600}
+
+/* calendar */
+.cal{margin-top:18px}
+.cal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.cal-head h2{margin:0;font-size:24px;font-weight:800;line-height:1.1}
+.nav{display:flex;gap:6px}
+.nav button,.today-btn{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:20px;line-height:1}
+.nav .today-btn{width:auto;padding:0 12px;font-size:14px;font-weight:600;white-space:nowrap}
+.nav{flex:none}
+.dow,.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.dow span{text-align:center;font-size:13px;color:var(--soft);padding:4px 0}
+.grid .wk{display:contents}
+.day{aspect-ratio:1/1.08;border:0;border-radius:12px;background:var(--cell);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:2px;position:relative;font-variant-numeric:tabular-nums}
+.day .n{font-size:16px;font-weight:600;line-height:1}
+.day .h{font-size:12px;font-weight:600;line-height:1.1;color:var(--soft)}
+.day.out{opacity:.35}
+.day.inweek{background:var(--pink);color:var(--pink-ink)}
+.day.inweek .h{color:var(--pink-ink)}
+.day.has{background:var(--green);color:#fff}
+.day.has .h{color:#fff}
+.day.today::after{content:"";position:absolute;inset:3px;border:2px solid var(--ink);border-radius:10px;pointer-events:none}
+.hint{font-size:13px;color:var(--soft);margin:10px 2px 0}
+
+/* totals */
+.totals{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:22px}
+.tot{background:var(--pink);color:var(--pink-ink);border-radius:16px;padding:14px 16px}
+.tot b{display:block;font-size:28px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.tot span{font-size:14px}
+.tot.dark{background:var(--ink);color:var(--bg)}
+h3{font-size:18px;margin:26px 0 8px;font-weight:800}
+.weeks{list-style:none;margin:0;padding:0}
+.weeks li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.weeks li button{all:unset;cursor:pointer;display:contents}
+.weeks .lbl{font-weight:600}
+.weeks .amt{font-weight:800;text-align:right}
+.weeks .bar{grid-column:1/-1;height:6px;background:var(--cell);border-radius:3px;overflow:hidden}
+.weeks .bar i{display:block;height:100%;background:var(--green);border-radius:3px}
+.weeks .sub{font-size:14px;color:var(--soft)}
+.empty{color:var(--soft);font-size:15px;padding:10px 0}
+.status{font-size:13px;color:var(--soft);margin-top:24px;text-align:center}
+.backup{display:flex;gap:10px;justify-content:center;margin-top:10px}
+.backup button,.backup label{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-weight:600;font-size:15px;display:inline-flex;align-items:center;cursor:pointer}
+.backup input{position:absolute;opacity:0;width:1px;height:1px}
+
+/* sheet */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:opacity .2s}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-width:560px;margin:0 auto;background:var(--sheet);border-radius:22px 22px 0 0;
+padding:10px 20px calc(20px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .25s cubic-bezier(.2,.8,.2,1);box-shadow:0 -10px 40px rgba(0,0,0,.2)}
+.open .scrim{opacity:1;pointer-events:auto}
+.open .sheet{transform:none}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 12px}
+.sheet h2{margin:0;font-size:22px;font-weight:800}
+.sheet .pay{color:var(--soft);margin:2px 0 16px}
+.times{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.times label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600;color:var(--soft)}
+.times select{appearance:none;-webkit-appearance:none;width:100%;min-height:60px;border-radius:16px;border:2px solid var(--line);background:var(--cell);color:var(--ink);font:800 24px/1 "Schibsted Grotesk",system-ui,sans-serif;text-align:center;text-align-last:center;padding:0 8px;font-variant-numeric:tabular-nums}
+.result{display:flex;justify-content:space-between;align-items:baseline;gap:12px;background:var(--pink);color:var(--pink-ink);border-radius:14px;padding:12px 16px;margin:14px 0}
+.result b{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+.result.bad{background:#ffe3e3;color:#9b1c1c}
+.save:disabled{opacity:.4}
+.acts{display:flex;gap:10px}.acts .save{flex:1}
+.save{min-height:52px;border:0;border-radius:14px;background:var(--green);color:#fff;font-weight:800;font-size:17px}
+.del{min-height:52px;border-radius:14px;border:1px solid var(--line);background:var(--bg);padding:0 18px;font-weight:600}
+.del[hidden]{display:none}
+.rate-field{display:flex;align-items:center;gap:8px;font-size:44px;font-weight:800;justify-content:center;margin:8px 0 18px}
+.rate-field input{width:3em;font-size:44px;font-weight:800;border:0;border-bottom:2px solid var(--line);background:transparent;text-align:center}
+@media(prefers-reduced-motion:reduce){.sheet,.scrim{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <section class="band" aria-live="polite">
+    <h1 id="wkLabel">This week</h1>
+    <div class="big" id="wkPay">$0.00</div>
+    <div class="row">
+      <p id="wkHours">0 hours</p>
+      <button class="rate" id="rateBtn" type="button">$15/hr</button>
+    </div>
+  </section>
+
+  <section class="cal">
+    <div class="cal-head">
+      <h2 id="monthLabel">Month</h2>
+      <div class="nav">
+        <button class="today-btn" id="goToday" type="button">Today</button>
+        <button id="prev" type="button" aria-label="Previous month">‹</button>
+        <button id="next" type="button" aria-label="Next month">›</button>
+      </div>
+    </div>
+    <div class="dow"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
+    <div class="grid" id="grid"></div>
+    <p class="hint">Tap a day to add her start and end time. Green days have hours; the pink row is the week shown above.</p>
+  </section>
+
+  <section class="totals">
+    <div class="tot"><span id="moLabel">This month</span><b id="moPay">$0</b><span id="moHours">0 hours</span></div>
+    <div class="tot dark"><span>All time</span><b id="allPay">$0</b><span id="allHours">0 hours</span></div>
+  </section>
+
+  <h3 id="weeksTitle">Weeks this month</h3>
+  <ul class="weeks" id="weeks"></ul>
+  <p class="status" id="status">Loading…</p>
+  <div class="backup"><button type="button" id="backupBtn">Back up</button><label>Restore<input type="file" id="restoreIn" accept=".json,application/json"></label></div>
+</main>
+
+<div id="layer">
+  <div class="scrim" id="scrim"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="grab"></div>
+    <div id="dayPane">
+      <h2 id="sheetTitle">Day</h2>
+      <p class="pay" id="sheetPay">Pick when she started and finished.</p>
+      <div class="times">
+        <label for="start">Start<select id="start"></select></label>
+        <label for="end">End<select id="end"></select></label>
+      </div>
+      <div class="result" id="result" aria-live="polite"><span id="resHours">0 hours</span><b id="resPay">$0.00</b></div>
+      <div class="acts">
+        <button class="del" id="del" type="button">Remove</button>
+        <button class="save" id="save" type="button">Save</button>
+      </div>
+    </div>
+    <div id="ratePane" hidden>
+      <h2>Hourly rate</h2>
+      <p class="pay">Used for every day's pay.</p>
+      <label class="rate-field">$<input id="rateIn" type="number" inputmode="decimal" min="0" step="0.5" aria-label="Hourly rate in dollars"></label>
+      <button class="save" id="rateSave" type="button" style="width:100%">Save rate</button>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const LS = "nannyPay.v1";
+const pad = n => String(n).padStart(2, "0");
+const keyOf = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+const parseKey = k => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const weekStart = d => addDays(d, -d.getDay());
+const money = n => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const hrs = n => { const v = Math.round(n * 100) / 100; return v + (v === 1 ? " hour" : " hours"); };
+const short = d => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+const range = s => { const e = addDays(s, 6); return s.getMonth() === e.getMonth() ? short(s) + "–" + e.getDate() : short(s) + " – " + short(e); };
+
+const today = new Date();
+let entries = {};          // "YYYY-MM-DD" -> hours
+let times = {};            // "YYYY-MM-DD" -> {s, e} in minutes after midnight
+let last = { s: 480, e: 960 }; // last times used (8 AM–4 PM to start)
+let rate = 15;
+let view = new Date(today.getFullYear(), today.getMonth(), 1);
+let focus = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+let editing = null;        // key being edited
+let db = null;
+
+// local fallback / cache
+try { const s = JSON.parse(localStorage.getItem(LS) || "null"); if (s) { entries = s.entries || {}; times = s.times || {}; last = s.last || last; rate = s.rate || 15; } } catch (e) {}
+const cache = () => { try { localStorage.setItem(LS, JSON.stringify({ entries, times, last, rate })); } catch (e) {} };
+
+function sumRange(a, b) { // inclusive Date range
+  let h = 0; for (const k in entries) { const d = parseKey(k); if (d >= a && d <= b) h += entries[k]; } return h;
+}
+
+function render() {
+  // week band
+  const ws = weekStart(focus), we = addDays(ws, 6);
+  const wh = sumRange(ws, we);
+  const isThis = keyOf(ws) === keyOf(weekStart(today));
+  $("wkLabel").textContent = (isThis ? "This week · " : "Week of ") + range(ws);
+  $("wkPay").textContent = money(wh * rate);
+  $("wkHours").textContent = hrs(wh) + " × $" + rate + "/hr";
+  $("rateBtn").textContent = "$" + rate + "/hr";
+
+  // calendar
+  $("monthLabel").textContent = view.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  const start = weekStart(view);
+  const tk = keyOf(today), wsk = keyOf(ws);
+  let html = "";
+  for (let i = 0; i < 42; i++) {
+    const d = addDays(start, i);
+    if (i === 35 && d.getMonth() !== view.getMonth()) break;
+    const k = keyOf(d), h = entries[k];
+    const cls = ["day"];
+    if (d.getMonth() !== view.getMonth()) cls.push("out");
+    if (keyOf(weekStart(d)) === wsk) cls.push("inweek");
+    if (h) cls.push("has");
+    if (k === tk) cls.push("today");
+    const label = d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }) + (h ? ", " + hrs(h) : ", no hours");
+    html += `<button type="button" class="${cls.join(" ")}" data-k="${k}" aria-label="${label}"><span class="n">${d.getDate()}</span><span class="h">${h ? (Math.round(h * 100) / 100) + "h" : ""}</span></button>`;
+  }
+  $("grid").innerHTML = html;
+
+  // month + all time
+  const ms = new Date(view.getFullYear(), view.getMonth(), 1), me = new Date(view.getFullYear(), view.getMonth() + 1, 0);
+  const mh = sumRange(ms, me);
+  const mName = view.toLocaleDateString("en-US", { month: "long" });
+  $("moLabel").textContent = mName;
+  $("moPay").textContent = money(mh * rate);
+  $("moHours").textContent = hrs(mh);
+  const ah = Object.values(entries).reduce((a, b) => a + b, 0);
+  $("allPay").textContent = money(ah * rate);
+  $("allHours").textContent = hrs(ah);
+
+  // weeks breakdown
+  $("weeksTitle").textContent = "Weeks in " + mName;
+  const rows = [];
+  for (let s = weekStart(ms); s <= me; s = addDays(s, 7)) rows.push({ s, h: sumRange(s, addDays(s, 6)) });
+  const max = Math.max(...rows.map(r => r.h), 1);
+  $("weeks").innerHTML = rows.some(r => r.h) ? rows.map(r => `<li><button type="button" data-w="${keyOf(r.s)}" aria-label="Show week of ${range(r.s)}"><span class="lbl">${range(r.s)}</span><span class="amt">${money(r.h * rate)}</span><span class="bar"><i style="width:${r.h / max * 100}%"></i></span><span class="sub">${hrs(r.h)}</span></button></li>`).join("")
+    : `<li class="empty">No hours logged in ${mName} yet.</li>`;
+}
+
+// ---- sheet ----
+const fmtT = m => { const h = Math.floor(m / 60) % 24, mm = m % 60; return ((h + 11) % 12 + 1) + ":" + pad(mm) + " " + (h < 12 ? "AM" : "PM"); };
+const toHHMM = m => pad(Math.floor(m / 60)) + ":" + pad(m % 60);
+const fromHHMM = t => { const m = /^(\d\d):(\d\d)$/.exec(t || ""); return m ? +m[1] * 60 + +m[2] : null; };
+let opts = ""; for (let m = 0; m < 1440; m += 30) opts += `<option value="${m}">${fmtT(m)}</option>`;
+$("start").innerHTML = opts; $("end").innerHTML = opts;
+const span = () => (+$("end").value - +$("start").value) / 60;
+function updSheet() {
+  const h = span(), ok = h > 0;
+  $("result").classList.toggle("bad", !ok);
+  $("resHours").textContent = ok ? hrs(h) : "End must be after start";
+  $("resPay").textContent = ok ? money(h * rate) : "";
+  $("save").disabled = !ok;
+}
+function openDay(k, draft) {
+  editing = k;
+  const d = parseKey(k);
+  $("sheetTitle").textContent = d.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
+  const t = draft || times[k] || (entries[k] ? { s: last.s, e: Math.min(1410, last.s + Math.round(entries[k] * 2) * 30) } : last);
+  $("start").value = t.s; $("end").value = t.e;
+  $("del").hidden = !entries[k];
+  $("dayPane").hidden = false; $("ratePane").hidden = true;
+  updSheet();
+  document.body.classList.add("open");
+}
+function openRate() {
+  editing = "rate";
+  $("rateIn").value = rate;
+  $("dayPane").hidden = true; $("ratePane").hidden = false;
+  document.body.classList.add("open");
+}
+function close() { document.body.classList.remove("open"); editing = null; }
+
+async function saveDay(k, t) {
+  if (t) { entries[k] = (t.e - t.s) / 60; times[k] = t; last = t; } else { delete entries[k]; delete times[k]; }
+  cache(); render();
+  if (db) {
+    try { t ? await db.doc("days/" + k).set({ hours: entries[k], start: toHHMM(t.s), end: toHHMM(t.e) }) : await db.doc("days/" + k).delete(); setStatus(); }
+    catch (e) { setStatus("Couldn't sync — saved on this phone only."); }
+  }
+}
+async function saveRate(r) {
+  rate = r; cache(); render();
+  if (db) { try { await db.doc("settings/main").set({ rate: r }); } catch (e) { setStatus("Couldn't sync rate."); } }
+}
+
+$("grid").addEventListener("click", e => {
+  const b = e.target.closest(".day"); if (!b) return;
+  focus = parseKey(b.dataset.k);
+  if (focus.getMonth() !== view.getMonth()) view = new Date(focus.getFullYear(), focus.getMonth(), 1);
+  render(); openDay(b.dataset.k);
+});
+$("weeks").addEventListener("click", e => { const b = e.target.closest("[data-w]"); if (b) { focus = parseKey(b.dataset.w); render(); scrollTo({ top: 0, behavior: "smooth" }); } });
+$("prev").onclick = () => { view = new Date(view.getFullYear(), view.getMonth() - 1, 1); render(); };
+$("next").onclick = () => { view = new Date(view.getFullYear(), view.getMonth() + 1, 1); render(); };
+$("goToday").onclick = () => { view = new Date(today.getFullYear(), today.getMonth(), 1); focus = new Date(today.getFullYear(), today.getMonth(), today.getDate()); render(); };
+$("start").addEventListener("change", () => { if (+$("end").value <= +$("start").value) $("end").value = Math.min(1410, +$("start").value + 240); updSheet(); });
+$("end").addEventListener("change", updSheet);
+$("save").onclick = () => { const k = editing, t = { s: +$("start").value, e: +$("end").value }; if (t.e <= t.s) return; close(); saveDay(k, t); };
+$("del").onclick = () => { const k = editing; close(); saveDay(k, null); };
+$("rateBtn").onclick = openRate;
+$("rateSave").onclick = () => { const r = parseFloat($("rateIn").value); close(); if (r > 0) saveRate(Math.round(r * 100) / 100); };
+$("scrim").onclick = close;
+addEventListener("keydown", e => { if (e.key === "Escape") close(); if (e.key === "Enter" && editing) (editing === "rate" ? $("rateSave") : $("save")).click(); });
+
+$("backupBtn").onclick = () => {
+  const blob = new Blob([JSON.stringify({ app: "nanny-pay", v: 1, rate, entries, times, last }, null, 1)], { type: "application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "nanny-pay-backup-" + keyOf(new Date()) + ".json";
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  setStatus("Backup saved. Keep it in Files or iCloud Drive.");
+};
+$("restoreIn").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try {
+    const x = JSON.parse(await f.text());
+    if (x.app !== "nanny-pay" || typeof x.entries !== "object") throw 0;
+    const ent = {}, tm = {};
+    for (const k in x.entries) { const h = +x.entries[k]; if (/^\d{4}-\d\d-\d\d$/.test(k) && h > 0 && h <= 24) ent[k] = h; }
+    for (const k in x.times || {}) { const t = x.times[k]; if (ent[k] && t && +t.e > +t.s) tm[k] = { s: +t.s, e: +t.e }; }
+    entries = ent; times = tm; if (+x.rate > 0) rate = +x.rate; if (x.last && +x.last.e > +x.last.s) last = { s: +x.last.s, e: +x.last.e };
+    cache(); render();
+    if (db) for (const k in ent) { const t = tm[k]; try { await db.doc("days/" + k).set(t ? { hours: ent[k], start: toHHMM(t.s), end: toHHMM(t.e) } : { hours: ent[k] }); } catch (err) {} }
+    setStatus("Restored " + Object.keys(ent).length + " days from backup.");
+  } catch (err) { setStatus("That file isn't a Nanny pay backup."); }
+};
+function setStatus(t) { $("status").textContent = t || (db ? "Synced to your Claude account — same data on every device." : "Saved on this phone. Open it from your home screen icon, and tap Back up now and then."); }
+
+// keep an open sheet across page updates
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({ editing, draft: editing && editing !== "rate" ? { s: +$("start").value, e: +$("end").value } : null, focus: keyOf(focus), view: keyOf(view) }));
+function boot(s) {
+  if (s?.focus) focus = parseKey(s.focus);
+  if (s?.view) view = parseKey(s.view);
+  render();
+  if (s?.editing && s.editing !== "rate") openDay(s.editing, s.draft);
+}
+hot?.ready ? hot.ready(boot) : boot(hot?.data ?? {});
+
+// ---- sync with Claude db ----
+(async () => {
+  const t = setTimeout(() => { if (!db) setStatus(); }, 10000);
+  try { db = await window.claude?.use?.("db"); } catch (e) { db = null; }
+  clearTimeout(t);
+  if (!db) { setStatus(); return; }
+  setStatus("Syncing…");
+  db.collection("days").onSnapshot(snap => {
+    const next = {}, nt = {};
+    snap.docs.forEach(d => { const x = d.data(), h = +x.hours; if (!/^\d{4}-\d\d-\d\d$/.test(d.id) || !(h > 0)) return;
+      next[d.id] = h; const ts = fromHHMM(x.start), te = fromHHMM(x.end); if (ts != null && te != null) nt[d.id] = { s: ts, e: te }; });
+    if (snap.metadata?.fromCache && !snap.docs.length) return;
+    entries = next; times = nt; cache(); render(); setStatus();
+  }, () => setStatus("Couldn't reach sync — showing what's on this phone."));
+  db.doc("settings/main").onSnapshot(s => { if (s.exists && +s.data().rate > 0) { rate = +s.data().rate; cache(); render(); } }, () => {});
+})();
+}
+</script>
+</body>
+</html>
